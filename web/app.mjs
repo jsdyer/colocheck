@@ -14,12 +14,12 @@ function h(tag, attrs = {}, ...kids) {
 const FLAG = (cc) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '');
 const ms = (v) => (v === null || v === undefined ? '—' : `${Math.round(v)} ms`);
 
-let config, locations, results = [];
+let config, locations, results = [], demo=null, running=null, measuredAt=null, limit=20;
 
-async function sample(url, timeout) {
+async function sample(url, timeout, signal) {
   const t0 = performance.now();
   try {
-    const res = await fetch(`${url}?t=${Date.now()}-${Math.random().toString(36).slice(2)}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(timeout) });
+    const res = await fetch(`${url}?t=${Date.now()}-${Math.random().toString(36).slice(2)}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.any([signal,AbortSignal.timeout(timeout)]) });
     const text = await res.text();
     const elapsed = performance.now() - t0;
     if (!res.ok) return { error: `HTTP ${res.status}` };
@@ -29,71 +29,143 @@ async function sample(url, timeout) {
   }
 }
 
-async function run() {
-  const btn = $('#run');
-  btn.disabled = true;
-  const endpoints = [...config.endpoints, ...M.customEndpoints($('#custom').value, config.max_custom_hosts)];
-  results = [];
-  $('#result').hidden = false;
-  for (const [i, ep] of endpoints.entries()) {
-    $('#status').textContent = `Checking ${ep.label} (${i + 1} of ${endpoints.length})…`;
-    const samples = [];
-    for (let n = 0; n < config.samples; n++) {
-      const s = await sample(ep.url, config.timeout_ms);
-      samples.push(s);
-      if (s.error && n === 0) break; // don't keep retrying an address that can't be read
-    }
-    results.push(M.summarizeEndpoint(ep, samples, locations, config.home_country));
-    render();
-  }
-  $('#status').textContent = `Checked ${new Date().toLocaleTimeString('en-CA').replace(/\.$/, '')}.`;
-  btn.disabled = false;
+function controls(){
+  $('#run').disabled=Boolean(running);
+  $('#stop').hidden=!running;
+  $('#samples').disabled=Boolean(running);
+  for(const button of $('#examples').children)button.disabled=Boolean(running);
+  $('#save-form').hidden=Boolean(demo||running)||!results.length;
+  $('#reveal-wrap').hidden=Boolean(demo);
+  $('#csv').disabled=Boolean(running)||!results.length;
 }
+
+async function run(){
+  if(running)return;
+  history.replaceState(null,'',location.pathname);
+  demo=null;measuredAt=new Date();running=new AbortController();
+  const endpoints=[...config.endpoints,...M.customEndpoints($('#custom').value,config.max_custom_hosts)];
+  const count=Number($('#samples').value);
+  results=[];$('#result').hidden=false;$('#reveal').checked=false;
+  $('#result-title').textContent='Live check · '+measuredAt.toLocaleString('en-CA');
+  controls();render();
+  const signal=running.signal;
+  for(const [i,ep] of endpoints.entries()){
+    const observations=[];
+    for(let n=0;n<count && !signal.aborted;n++){
+      $('#status').textContent='Address '+(i+1)+' of '+endpoints.length+' · '+ep.label+' · request '+(n+1)+' of '+count;
+      const reply=await sample(ep.url,config.timeout_ms,signal);
+      if(signal.aborted)break;
+      observations.push(reply);
+      if(reply.error&&n===0)break;
+    }
+    if(observations.length)results.push({...M.summarizeEndpoint(ep,observations,locations,config.home_country),observations});
+    render();
+    if(signal.aborted)break;
+  }
+  $('#status').textContent=(signal.aborted?'Stopped. Partial results only. ':'Checked '+new Date().toLocaleTimeString('en-CA')+'. ')+results.length+' addresses tested.';
+  if(signal.aborted)$('#result-title').textContent+=' · partial';
+  running=null;controls();
+}
+$('#stop').onclick=()=>running?.abort();
+$('#reveal').onchange=()=>render();
+
+function showExample(item,focus=true){
+  demo=item;measuredAt=null;$('#reveal').checked=false;
+  results=M.exampleResults(item,config,locations);
+  $('#result-title').textContent='Simulated run · '+item.title;
+  $('#status').textContent='Illustrative results only. These timings and locations are invented. No test requests were sent.';
+  $('#result').hidden=false;controls();render();
+  if(focus)$('#result').focus();
+}
+function timings(){
+  const max=Math.max(1,...results.map(r=>r.medianMs||0));
+  const open=new Set([...document.querySelectorAll('#timings details[open]')].map(d=>d.dataset.id));
+  $('#timings').replaceChildren(...results.map(r=>{
+    const details=h('details',{'data-id':r.id,open:open.has(r.id)});
+    const count=r.samples||0;
+    const bar=h('span',{class:'bar-fill'});
+    bar.style.width=((r.medianMs||0)/max*100)+'%';
+    const codes=r.colos?.join(' / ')||'No readable reply';
+    details.append(h('summary',{},r.label+' · '+codes+' · '+ms(r.medianMs),
+      h('span',{class:'bar-track','aria-hidden':'true'},bar),
+      h('span',{class:'muted'},count+' of '+r.observations.length+' attempts readable'+
+        (count?' · range '+ms(r.minMs)+' to '+ms(Math.max(...r.observations.filter(s=>s.trace).map(s=>s.ms))):'')+
+        (r.colos?.length>1?' · centre changed during this run':''))));
+    const list=h('ol');
+    for(const s of r.observations){
+      const t=s.trace,place=locations.get(t?.colo);
+      list.append(h('li',{},t?[ms(s.ms),t.colo,place?.city,t.family&&'IPv'+t.family,t.http,t.tls,t.loc&&'client country '+t.loc].filter(Boolean).join(' · '):s.error));
+    }
+    details.append(list);return details;
+  }));
+}
+function compareFamilies(){
+  const a=results.find(r=>r.id==='v4'),b=results.find(r=>r.id==='v6');
+  if(!a||!b)return running?'Waiting for both address families.':'Both fixed addresses are needed for a comparison.';
+  if(a.status!=='ok'||b.status!=='ok')return 'No paired timing. At least one fixed address gave no readable reply. Browser restrictions, filtering or connectivity can explain a missing result.';
+  if(a.family!=='4'||b.family!=='6')return 'The reported client address families do not match the fixed destinations. Check for a proxy or VPN before comparing IPv4 with IPv6.';
+  const d=Math.round(b.medianMs-a.medianMs);
+  return 'IPv4 reached '+a.colos.join(' / ')+' and IPv6 reached '+b.colos.join(' / ')+'. '+
+    (d===0?'The medians differ by less than half a millisecond.':(d>0?'IPv4':'IPv6')+' had the shorter median by '+ms(Math.abs(d))+'.')+
+    ' These are separate destinations. Repeat the check before attributing a difference to the protocol.';
+}
+function directory(){
+  const rows=M.lookup(locations,$('#lookup').value);
+  $('#matches').textContent=rows.length+' locations matched · '+Math.min(limit,rows.length)+' shown';
+  $('#directory').replaceChildren(...rows.slice(0,limit).map(r=>h('li',{},h('strong',{},r.iata),' · '+[r.city,r.country||r.cca2].filter(Boolean).join(', '))));
+  $('#more').hidden=limit>=rows.length;
+}
+$('#lookup').oninput=()=>{limit=20;directory();};
+$('#more').onclick=()=>{limit+=20;directory();};
 
 function render() {
   const ok = results.filter((r) => r.status === 'ok');
   const main = ok.find((r) => r.id === 'default') || ok[0];
   const v = $('#verdict');
-  if (main) {
-    const place = main.city ? `${main.city}${main.countryName || main.country ? `, ${main.countryName || main.country}` : ''}` : 'an unlisted location';
-    const crossed = ok.filter((r) => r.crossBorder && r !== main);
-    v.replaceChildren(...[
-      h('span', { class: 'big' }, `${FLAG(main.country)} ${main.colo}`), ' ',
-      `Your connection reached Cloudflare's ${place} data centre over IPv${main.family}, in about ${ms(main.medianMs)}.`,
-      main.crossBorder ? h('strong', { class: 'warn' }, ' Cloudflare located this client in Canada and the responding data centre outside Canada.') : null,
-      crossed.length ? h('strong', { class: 'warn' }, ` ${crossed.map((r) => r.label).join(', ')} reached ${[...new Set(crossed.map((r) => r.city || r.colo))].join(', ')}, outside Canada.`) : null,
-    ].filter(Boolean));
-    if (main.crossBorder) {
-      const here = locations.get(main.colo);
-      const near = here && M.nearestIn(locations, here, config.home_country);
-      if (near) v.append(` The nearest Canadian data centre is ${near.city} (${near.iata}). Where you land depends on how your ISP connects to Cloudflare, not only on distance.`);
+  if(main){
+    v.replaceChildren(h('span',{class:'big'},FLAG(main.country)+' '+main.colo),
+      (demo?'Illustration · ':'')+main.label+' last answered from '+(main.city||main.colo)+(main.country?', '+main.country:'')+
+      (main.family?' over IPv'+main.family:'')+'. The median for that address was '+ms(main.medianMs)+'.');
+    for(const r of ok.filter(r=>r.crossBorder)){
+      const abroad=[...new Set(r.observations.map(s=>s.trace).filter(t=>t?.loc===config.home_country).map(t=>locations.get(t.colo)).filter(l=>l?.cca2&&l.cca2!==config.home_country).map(l=>l.city))];
+      v.append(h('strong',{class:'warn'},' '+r.label+' reached '+abroad.join(', ')+', outside '+(config.home_country==='CA'?'Canada':config.home_country)+'.'));
     }
-  } else v.textContent = results.length ? 'No Cloudflare address could be read from this page yet.' : '';
-
+  }else v.textContent=results.length?'No readable replies yet. Try another connection or check the individual errors.':'Waiting for the first reply…';
+  $('#comparison').textContent=(demo?demo.note+' ':'')+compareFamilies();
+  timings();
   $('#table').replaceChildren(
-    h('thead', {}, h('tr', {}, ...['Address', 'Data centre', 'Over', 'Median', 'Fastest', 'Your IP (as seen)'].map((t) => h('th', { scope: 'col' }, t)))),
+    h('thead', {}, h('tr', {}, ...['Address', 'Data centre', 'Over', 'Median', 'Fastest', 'Client address'].map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', {}, ...results.map((r) => (r.status === 'ok'
       ? h('tr', { class: r.crossBorder ? 'cross' : null },
         h('td', {}, r.label),
         h('td', {}, `${FLAG(r.country)} ${r.colo}`, r.city ? h('span', { class: 'muted' }, ` ${r.city}`) : null, r.colos.length > 1 ? h('span', { class: 'muted' }, ` (also ${r.colos.filter((c) => c !== r.colo).join(', ')})`) : null),
-        h('td', {}, `IPv${r.family}`, r.http ? h('span', { class: 'muted' }, ` · ${r.http}`) : null),
-        h('td', {}, ms(r.medianMs)), h('td', {}, ms(r.minMs)), h('td', { class: 'ip' }, r.ip || '—'))
+        h('td', {}, r.family?`IPv${r.family}`:'Unknown', r.http ? h('span', { class: 'muted' }, ` · ${r.http}`) : null),
+        h('td', {}, ms(r.medianMs)), h('td', {}, ms(r.minMs)), h('td', { class: 'ip' }, ($('#reveal').checked?r.ip:M.maskIp(r.ip)) || '—'))
       : h('tr', { class: 'na' }, h('td', {}, r.label), h('td', { colspan: '5' }, r.error === 'unreadable' ? 'No readable answer: unreachable from this network, or the site doesn’t let other pages read it' : `Unavailable: ${r.error}`))))));
   const v6 = results.find((r) => r.id === 'v6');
   $('#footnote').textContent = [
-    v6 && v6.status !== 'ok' ? 'The IPv6-only address didn’t answer, which usually means this network has no IPv6.' : '',
-    main?.visitorCountry ? `Cloudflare places you in ${main.visitorCountry}.` : '',
+    v6 && v6.status !== 'ok' ? 'The IPv6 result is inconclusive. Browser access rules can also prevent a reply.' : '',
+    main?.visitorCountry ? `Last client country on the summary endpoint is ${main.visitorCountry}.` : '',
     main?.warp && main.warp !== 'off' ? `WARP: ${main.warp}.` : '',
   ].filter(Boolean).join(' ');
 }
 
 function loadRuns() { try { const v = JSON.parse(localStorage.getItem(STORE) || '[]'); return Array.isArray(v) ? v.filter(M.validRun) : []; } catch { return []; } }
-function saveRuns(runs) { try { localStorage.setItem(STORE, JSON.stringify(runs)); } catch { /* storage unavailable */ } }
+function saveRuns(runs) { try { localStorage.setItem(STORE, JSON.stringify(runs));return true; } catch { $('#status').textContent='This browser could not update saved runs. Check available local storage.';return false; } }
 
 function renderSaved() {
   const runs = loadRuns();
   $('#saved').hidden = !runs.length;
-  if (!runs.length) return;
+  $('#compare-saved').hidden=runs.length<2;
+  if(runs.length>=2){
+    for(const [id,initial] of [['#baseline',1],['#candidate',0]]){
+      $(id).replaceChildren(...runs.map((r,i)=>new Option(r.label+' · '+new Date(r.at).toLocaleString('en-CA'),String(i))));
+      $(id).value=String(initial);
+      $(id).onchange=()=>drawDeltas(runs);
+    }
+    drawDeltas(runs);
+  }
+  if (!runs.length){$('#saved-table').replaceChildren();$('#deltas').replaceChildren();return;}
   const ids = [...new Set(runs.flatMap((r) => r.results.map((x) => x.id)))];
   const label = (id) => runs.flatMap((r) => r.results).find((x) => x.id === id)?.label || id;
   $('#saved-table').replaceChildren(
@@ -104,11 +176,25 @@ function renderSaved() {
       h('td', {}, h('button', { type: 'button', class: 'quiet-btn', 'aria-label': `Delete ${run.label}`, onclick: () => { const all = loadRuns(); all.splice(i, 1); saveRuns(all); renderSaved(); } }, 'Delete'))))));
 }
 
+function drawDeltas(runs){
+  const a=runs[Number($('#baseline').value)], b=runs[Number($('#candidate').value)];
+  const cell=x=>x?.colo?[(Array.isArray(x.colos)?x.colos.join(' / '):x.colo),ms(x.medianMs)].join(' · '):x?'Unreadable':'Not tested';
+  $('#deltas').replaceChildren(
+    h('thead',{},h('tr',{},...['Address','Baseline','Comparison','Median difference'].map(label=>h('th',{scope:'col'},label)))),
+    h('tbody',{},...M.compareRuns(a,b).map(({label,left,right,delta})=>h('tr',{},
+      h('td',{},label),h('td',{},cell(left)),h('td',{},cell(right)),
+      h('td',{},delta===null?'No pair':Math.round(delta)===0?'Within 0.5 ms':ms(Math.abs(delta))+(delta>0?' slower':' faster'))))));
+}
+$('#csv').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([M.sampleCSV(results,Boolean(demo))],{type:'text/csv;charset=utf-8'}));
+  const a=h('a',{href:url,download:demo?'simulated-colo-requests.csv':'colo-requests.csv'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 $('#run').addEventListener('click', run);
 $('#save-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  if (!results.length) return;
-  saveRuns(M.mergeRuns(loadRuns(), [M.toSavedRun($('#save-label').value, results)], config.max_saved_runs));
+  if (!results.length || demo || running) return;
+  if(!saveRuns(M.mergeRuns(loadRuns(), [M.toSavedRun($('#save-label').value, results, measuredAt)], config.max_saved_runs)))return;
+  $('#status').textContent='Saved on this device. See Saved runs below.';
   $('#save-label').value = '';
   renderSaved();
 });
@@ -120,7 +206,7 @@ $('#export').addEventListener('click', () => {
 $('#import').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  try { saveRuns(M.mergeRuns(loadRuns(), JSON.parse(await file.text()), config.max_saved_runs)); renderSaved(); $('#status').textContent = 'Runs imported.'; }
+  try { const incoming=JSON.parse(await file.text());if(!Array.isArray(incoming)||!incoming.every(M.validRun))throw Error('Invalid export');if(!saveRuns(M.mergeRuns(loadRuns(),incoming,config.max_saved_runs)))return;renderSaved(); $('#status').textContent = 'Runs imported.'; }
   catch { $('#status').textContent = 'That file isn’t a Colo Check export.'; }
   e.target.value = '';
 });
@@ -128,10 +214,23 @@ $('#clear').addEventListener('click', () => { try { localStorage.removeItem(STOR
 
 try {
   config = await (await fetch('./config.json')).json();
-  $('#samples').textContent = config.samples;
+  for(const n of [...new Set([...config.sample_choices,config.samples])].sort((a,b)=>a-b))$('#samples').append(new Option(n,n));
+  $('#samples').value=String(config.samples);
   let list;
-  try { const r = await fetch('./data/locations.json'); if (!r.ok) throw new Error(); list = (await r.json()).locations; } catch { list = await (await fetch('./locations-seed.json')).json(); }
-  locations = M.indexLocations(list);
-  renderSaved();
-  if (new URL(location.href).searchParams.get('run') === '1') run();
+  try{
+    const r=await fetch('./data/locations.json');if(!r.ok)throw Error();
+    const data=await r.json();list=data.locations;
+    $('#directory-source').textContent='Cloudflare directory retrieved '+data.retrieved.slice(0,10)+' with bundled additions. Location codes describe serving cities.';
+  }catch{
+    list=await (await fetch('./locations-seed.json')).json();
+    $('#directory-source').textContent='Showing the smaller bundled directory. Other codes may be absent.';
+  }
+  locations=M.indexLocations(list);
+  for(const q of ['YVR','SEA','YHZ','Canada'])$('#suggestions').append(h('button',{type:'button',class:'quiet-btn',onclick:()=>{$('#lookup').value=q;limit=20;directory();}},q));
+  for(const item of config.examples)$('#examples').append(h('button',{type:'button',class:'quiet-btn',onclick:()=>{history.replaceState(null,'',location.pathname+'#'+item.id);showExample(item);}},item.title));
+  renderSaved();directory();controls();
+  const requested=config.examples.find(item=>item.id===location.hash.slice(1));
+  if(new URL(location.href).searchParams.get('run')==='1')run();
+  else if(requested)showExample(requested,false);
+  window.addEventListener('hashchange',()=>{const item=config.examples.find(x=>x.id===location.hash.slice(1));if(item&&!running)showExample(item);});
 } catch (e) { $('#status').textContent = 'Configuration failed to load.'; console.error(e); }

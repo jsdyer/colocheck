@@ -89,3 +89,18 @@ tr.na td { color: var(--muted); }
 .file { font: 500 .9rem/1.5 system-ui, sans-serif; display: inline-flex; align-items: center; padding: .65rem 1rem; border: 1px solid var(--line); border-radius: .25rem; cursor: pointer; min-height: 44px; }
 details { margin-bottom: 1rem; } summary { cursor: pointer; font-weight: 650; }
 table td, table th { text-align: left; }
+
+select,#lookup{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);padding:.5rem;border-radius:.25rem;max-width:100%}
+.pair select,#lookup{display:block;width:100%;margin:.35rem 0 .8rem}
+#directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr));gap:.5rem;list-style:none;padding:0}
+#directory li{padding:.4rem;border-bottom:1px solid var(--line)}
+#timings details{padding:.7rem 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.bar-track,.bar-fill{display:block;height:.65rem;border-radius:.25rem}
+.bar-track{background:color-mix(in srgb,var(--line) 45%,transparent);margin:.45rem 0}
+.bar-fill{background:var(--certs)}
+#comparison{border-left:4px solid var(--certs);padding:.65rem 1rem;font-weight:550}
+#result{scroll-margin-top:1rem;overflow-wrap:anywhere}
+#compare-saved{margin-bottom:1rem}
+#run-title{margin-bottom:.5rem}
+.actions{margin:1rem 0}
+@media(max-width:680px){.pair{grid-template-columns:minmax(0,1fr);gap:.5rem}.save .row{flex-wrap:wrap}#result{padding:1rem}}

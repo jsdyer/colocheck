@@ -1,7 +1,7 @@
 {
   "id": "colocheck",
   "title": "Colo Check",
-  "description": "Compare Cloudflare response times over IPv4 and IPv6 and see which data centre answers each request.",
+  "description": "See which Cloudflare data centres answer your browser. Compare IPv4 and IPv6 timings, inspect each request and track changes between networks.",
   "category": "liminal-tools",
   "tags": [
     "cloudflare",

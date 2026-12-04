@@ -92,7 +92,7 @@ export function summarizeEndpoint(endpoint, samples, locations, home) {
     colo: t.colo, colos, city: loc?.city || null, country: loc?.cca2 || null, countryName: loc?.country || null,
     family: t.family, ip: t.ip, visitorCountry, http: t.http, warp: t.warp,
     medianMs: median(ok.map((s) => s.ms)), minMs: Math.min(...ok.map((s) => s.ms)), samples: ok.length,
-    crossBorder: Boolean(visitorCountry === home && loc?.cca2 && loc.cca2 !== home),
+    crossBorder: ok.some(({trace})=>trace.loc===home && Boolean(locations.get(trace.colo)?.cca2) && locations.get(trace.colo).cca2!==home),
   };
 }
 
@@ -114,7 +114,7 @@ export function toSavedRun(label, results, at = new Date()) {
     label: String(label || '').trim().slice(0, 60) || 'Untitled',
     at: at.toISOString(),
     results: results.map((r) => (r.status === 'ok'
-      ? { id: r.id, label: r.label, colo: r.colo, city: r.city, country: r.country, family: r.family, net: maskIp(r.ip), medianMs: r.medianMs, crossBorder: r.crossBorder, visitorCountry: r.visitorCountry }
+      ? { id: r.id, label: r.label, colo: r.colo, city: r.city, country: r.country, family: r.family, net: maskIp(r.ip), colos:r.colos, samples:r.samples, medianMs: r.medianMs, crossBorder: r.crossBorder, visitorCountry: r.visitorCountry }
       : { id: r.id, label: r.label, status: r.status })),
   };
 }
@@ -143,4 +143,44 @@ export function customEndpoints(text, max) {
     if (!out.some((e) => e.id === id)) out.push({ id, label: host.toLowerCase(), url: `https://${host.toLowerCase()}/cdn-cgi/trace`, family: 'auto', custom: true });
   }
   return out.slice(0, max);
+}
+
+export function compareRuns(before, after) {
+  const a=new Map(before.results.map(r=>[r.id,r])), b=new Map(after.results.map(r=>[r.id,r]));
+  return [...new Set([...a.keys(),...b.keys()])].map(id=>{
+    const left=a.get(id), right=b.get(id);
+    const delta=Number.isFinite(left?.medianMs)&&Number.isFinite(right?.medianMs)
+      ? right.medianMs-left.medianMs : null;
+    return {label:right?.label||left?.label||id,left,right,delta};
+  });
+}
+
+export function lookup(locations, query) {
+  const fold=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  const words=fold(query).trim().split(/\s+/);
+  return [...locations.values()].filter(l=>{
+    const fields=fold([l.iata,l.city,l.cca2,l.country,l.region,l.cca2==='CA'?'Canada':''].join(' '));
+    return words.every(w=>fields.includes(w));
+  }).sort((a,b)=>Number(b.iata===query.trim().toUpperCase())-Number(a.iata===query.trim().toUpperCase())||a.city.localeCompare(b.city));
+}
+
+export function exampleResults(example, config, locations) {
+  return config.endpoints.filter(e=>example.readings[e.id]).map(ep=>{
+    const observations=example.readings[ep.id].map(([colo,time,family])=>colo
+      ? {ms:time,trace:{colo,family:family||ep.family,loc:'CA',http:'http/2',tls:'TLSv1.3'}}
+      : {error:'unreadable'});
+    return {...summarizeEndpoint(ep,observations,locations,config.home_country),observations};
+  });
+}
+
+export function sampleCSV(results, simulated) {
+  const quote=value=>{
+    let s=String(value??'');
+    if(/^[=+@\-\t\r]/.test(s))s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+  };
+  const rows=[['Source','Endpoint','Request','Centre','IP version','Elapsed ms','HTTP','TLS','Error']];
+  for(const r of results)r.observations.forEach((s,i)=>rows.push([simulated?'Simulated':'Browser',r.label,i+1,
+    s.trace?.colo,s.trace?.family,s.ms?.toFixed(2),s.trace?.http,s.trace?.tls,s.error]));
+  return rows.map(row=>row.map(quote).join(',')).join('\r\n');
 }

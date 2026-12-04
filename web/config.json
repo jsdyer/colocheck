@@ -1,15 +1,299 @@
 {
   "endpoints": [
-    { "id": "default", "label": "Your browser's choice", "url": "https://www.cloudflare.com/cdn-cgi/trace", "family": "auto" },
-    { "id": "v4", "label": "IPv4 only (1.1.1.1)", "url": "https://1.1.1.1/cdn-cgi/trace", "family": "4" },
-    { "id": "v6", "label": "IPv6 only (2606:4700:4700::1111)", "url": "https://[2606:4700:4700::1111]/cdn-cgi/trace", "family": "6" },
-    { "id": "dns", "label": "cloudflare-dns.com", "url": "https://cloudflare-dns.com/cdn-cgi/trace", "family": "auto" },
-    { "id": "speed", "label": "speed.cloudflare.com", "url": "https://speed.cloudflare.com/cdn-cgi/trace", "family": "auto" }
+    {
+      "id": "default",
+      "label": "Your browser's choice",
+      "url": "https://www.cloudflare.com/cdn-cgi/trace",
+      "family": "auto"
+    },
+    {
+      "id": "v4",
+      "label": "IPv4 only (1.1.1.1)",
+      "url": "https://1.1.1.1/cdn-cgi/trace",
+      "family": "4"
+    },
+    {
+      "id": "v6",
+      "label": "IPv6 only (2606:4700:4700::1111)",
+      "url": "https://[2606:4700:4700::1111]/cdn-cgi/trace",
+      "family": "6"
+    },
+    {
+      "id": "dns",
+      "label": "cloudflare-dns.com",
+      "url": "https://cloudflare-dns.com/cdn-cgi/trace",
+      "family": "auto"
+    },
+    {
+      "id": "speed",
+      "label": "speed.cloudflare.com",
+      "url": "https://speed.cloudflare.com/cdn-cgi/trace",
+      "family": "auto"
+    }
   ],
   "samples": 5,
   "timeout_ms": 6000,
   "home_country": "CA",
   "max_custom_hosts": 5,
   "max_saved_runs": 50,
-  "locations_sources": ["https://speed.cloudflare.com/locations", "https://www.cloudflarestatus.com/api/v2/components.json"]
+  "locations_sources": [
+    "https://speed.cloudflare.com/locations",
+    "https://www.cloudflarestatus.com/api/v2/components.json"
+  ],
+  "sample_choices": [
+    1,
+    3,
+    5,
+    10
+  ],
+  "examples": [
+    {
+      "id": "split",
+      "title": "Vancouver or Seattle?",
+      "note": "The same simulated Canadian client reaches Seattle over IPv4 and Vancouver over IPv6. Compare the medians, then open the requests to see how much the first one affects the range.",
+      "readings": {
+        "default": [
+          [
+            "YVR",
+            39,
+            "6"
+          ],
+          [
+            "YVR",
+            9,
+            "6"
+          ],
+          [
+            "YVR",
+            8,
+            "6"
+          ],
+          [
+            "YVR",
+            10,
+            "6"
+          ],
+          [
+            "YVR",
+            9,
+            "6"
+          ]
+        ],
+        "v4": [
+          [
+            "SEA",
+            48
+          ],
+          [
+            "SEA",
+            24
+          ],
+          [
+            "SEA",
+            22
+          ],
+          [
+            "SEA",
+            23
+          ],
+          [
+            "SEA",
+            21
+          ]
+        ],
+        "v6": [
+          [
+            "YVR",
+            32
+          ],
+          [
+            "YVR",
+            10
+          ],
+          [
+            "YVR",
+            9
+          ],
+          [
+            "YVR",
+            8
+          ],
+          [
+            "YVR",
+            9
+          ]
+        ],
+        "dns": [
+          [
+            "YVR",
+            20,
+            "4"
+          ],
+          [
+            "YVR",
+            11,
+            "4"
+          ],
+          [
+            "YVR",
+            10,
+            "4"
+          ],
+          [
+            "YVR",
+            12,
+            "4"
+          ],
+          [
+            "YVR",
+            10,
+            "4"
+          ]
+        ],
+        "speed": [
+          [
+            "SEA",
+            38,
+            "4"
+          ],
+          [
+            "SEA",
+            23,
+            "4"
+          ],
+          [
+            "SEA",
+            26,
+            "4"
+          ],
+          [
+            "SEA",
+            22,
+            "4"
+          ],
+          [
+            "SEA",
+            21,
+            "4"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "switch",
+      "title": "Two centres in one run",
+      "note": "Watch the browser endpoint switch between Halifax and Montréal. Its median combines both locations. One unreadable IPv6 result leaves the family comparison open.",
+      "readings": {
+        "default": [
+          [
+            "YHZ",
+            12,
+            "4"
+          ],
+          [
+            "YHZ",
+            10,
+            "4"
+          ],
+          [
+            "YUL",
+            32,
+            "4"
+          ],
+          [
+            "YUL",
+            30,
+            "4"
+          ],
+          [
+            "YUL",
+            29,
+            "4"
+          ]
+        ],
+        "v4": [
+          [
+            "YUL",
+            48
+          ],
+          [
+            "YUL",
+            32
+          ],
+          [
+            "YUL",
+            31
+          ],
+          [
+            "YUL",
+            30
+          ],
+          [
+            "YUL",
+            30
+          ]
+        ],
+        "v6": [
+          [
+            null,
+            null
+          ]
+        ],
+        "dns": [
+          [
+            "YHZ",
+            25,
+            "4"
+          ],
+          [
+            "YHZ",
+            12,
+            "4"
+          ],
+          [
+            "YHZ",
+            11,
+            "4"
+          ],
+          [
+            "YHZ",
+            9,
+            "4"
+          ],
+          [
+            "YHZ",
+            11,
+            "4"
+          ]
+        ],
+        "speed": [
+          [
+            "YUL",
+            34,
+            "4"
+          ],
+          [
+            "YUL",
+            29,
+            "4"
+          ],
+          [
+            "YUL",
+            28,
+            "4"
+          ],
+          [
+            "YUL",
+            31,
+            "4"
+          ],
+          [
+            "YUL",
+            30,
+            "4"
+          ]
+        ]
+      }
+    }
+  ]
 }

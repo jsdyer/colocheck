@@ -59,6 +59,15 @@ def main():
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 fake_cloudflare(page)
                 page.goto(f"http://127.0.0.1:{server.server_port}/colocheck/")
+                page.get_by_role("button",name="Vancouver or Seattle?").click()
+                assert "IPv6 had the shorter median" in page.inner_text("#comparison")
+                assert page.locator("#save-form").is_hidden()
+                page.get_by_role("button",name="Two centres in one run").click()
+                assert "centre changed" in page.inner_text("#timings")
+                page.locator("#timings summary").first.click()
+                assert "YHZ" in page.locator("#timings ol").first.inner_text()
+                page.fill("#lookup","montreal")
+                assert "YUL" in page.inner_text("#directory")
                 page.click("text=Add Cloudflare-hosted sites (optional)")
                 page.fill("#custom", "example.ca")
                 page.click("#run")
@@ -74,7 +83,16 @@ def main():
                 assert page.locator("#table tbody tr.cross").count() == 1
                 assert any("IPv6 only" in t and "No readable answer" in t for t in texts), texts
                 assert sum("No readable answer" in t for t in texts) == 3, texts
-                assert "no IPv6" in page.locator("#footnote").inner_text()
+                assert "inconclusive" in page.locator("#footnote").inner_text()
+
+                assert "203.0.113.9" not in page.inner_text("#table")
+                page.check("#reveal")
+                assert "203.0.113.9" in page.inner_text("#table")
+                page.uncheck("#reveal")
+                with page.expect_download() as csv:
+                    page.click("#csv")
+                text=csv.value.path().read_text()
+                assert "203.0.113.9" not in text and "YVR" in text
 
                 # Saving keeps a /24 only; runs persist and can be exported, deleted.
                 page.fill("#save-label", "Home <script>")
@@ -86,6 +104,10 @@ def main():
                 with page.expect_download() as dl:
                     page.click("#export")
                 assert json.loads(Path(dl.value.path()).read_text())[0]["label"] == "Home <script>"
+                page.fill("#save-label","Second label")
+                page.click("#save-form button")
+                assert "No pair" in page.inner_text("#deltas")
+                assert "SEA" in page.inner_text("#deltas")
                 page.screenshot(path=str(screenshots / "desktop.png"), full_page=True)
                 page.click("#clear")
                 assert page.locator("#saved").is_hidden()

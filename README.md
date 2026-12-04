@@ -2,19 +2,19 @@
 
 Which Cloudflare data centre does your connection actually reach? Colo Check asks several Cloudflare addresses from your browser, records the data-centre code each one reports (YVR, YYZ, SEA…), times the answers, and flags when traffic from Canada is served from outside Canada. Published at **https://coolcode.ca/colocheck/**.
 
-Every Cloudflare-served host exposes a small diagnostic page, `/cdn-cgi/trace`, that reports the answering data centre (`colo`), your address as Cloudflare sees it, the HTTP version and your country. Colo Check reads it from:
+Many Cloudflare-served hosts expose a small diagnostic page, `/cdn-cgi/trace`, that reports the answering data centre (`colo`), your address as Cloudflare sees it, the HTTP version and your country. Colo Check reads it from:
 
 | Address | Why |
 |---|---|
 | `www.cloudflare.com` | Whatever your browser and network pick (IPv4 or IPv6) |
 | `1.1.1.1` | Forces IPv4 |
-| `[2606:4700:4700::1111]` | Forces IPv6; no answer usually means your network has no IPv6 |
+| `[2606:4700:4700::1111]` | Uses an IPv6 destination. A failed browser read is inconclusive. |
 | `cloudflare-dns.com`, `speed.cloudflare.com` | Other Cloudflare properties, sometimes routed differently |
 
 ## Reading the results
 
 <!-- coolcode:guide -->
-Choose "Check my connection". The large code is the data centre your browser's normal route reached. Rows highlighted in orange reached a data centre outside Canada although Cloudflare placed you in Canada. That usually means your ISP hands Cloudflare traffic over in the US (for example, Vancouver traffic served from Seattle). Compare the IPv4 and IPv6 rows: they often take different paths. Save each run with a label such as "Home fibre" or "Phone on 5G", then run it again on another network to compare. Saved runs keep only your network prefix, never your full address.
+Try a simulated Vancouver and Seattle comparison, or check your connection and expand a timing bar to inspect each request. Save two labelled runs to compare endpoint medians. A foreign answering centre identifies the edge that replied. The intermediate route remains unknown. Full client addresses stay hidden unless revealed.
 <!-- /coolcode:guide -->
 
 [Map the data centres serving IPv4 and IPv6 and keep a history of location changes](https://coolcode.ca/edge-map/).
@@ -23,6 +23,12 @@ Choose "Check my connection". The large code is the data centre your browser's n
 - Median and fastest times include TLS and HTTP overhead from your browser. They're useful for comparing routes, not as a ping replacement.
 - The data-centre list is fetched from Cloudflare at each deploy: `speed.cloudflare.com/locations` if it answers, otherwise Cloudflare's status page. `web/locations-seed.json` fills gaps and always keeps Canadian sites named.
 
+The [split example](https://coolcode.ca/colocheck/#split) and [changing centre example](https://coolcode.ca/colocheck/#switch) use invented observations. They make no trace requests, cannot be saved as live runs and carry a simulation label in CSV. A live run sends HTTPS requests to the selected endpoints. Stop ends the run with partial results. The first failed request skips the rest of that address. A failed read cannot identify the cause.
+
+Timing bars use one scale and the median of all readable attempts for each address, including first connections. The table shows the last readable location and lists other codes. A border flag applies if any readable reply locates the client in the configured home country and the centre in a different known country. This does not identify intermediate hops or an ISP handoff. The two fixed endpoints have different destinations, so repeat comparisons on other connections.
+
+CSV includes individual timings, codes, protocol and errors without the client address. Saved JSON summaries retain network prefixes, user labels and endpoint names. Avoid sensitive labels. Older saved runs remain comparable. The directory uses deployment-time locations with a bundled fallback and does not indicate live availability.
+
 ## Expand or customize
 
 Settings live in **`web/config.json`**:
@@ -30,6 +36,7 @@ Settings live in **`web/config.json`**:
 | Key | Meaning |
 |---|---|
 | `endpoints` | Addresses to test: `id`, `label`, `url` (ending in `/cdn-cgi/trace`), `family` (`auto`, `4` or `6`). Add any Cloudflare-served host that allows cross-site reads. |
+| `sample_choices`, `examples` | Selectable repeat counts and simulated runs. Add a unique fragment ID, title, note and readings keyed by endpoint ID. Each reading contains a centre code, milliseconds and optional IP version. A null code marks a missing reply. |
 | `samples`, `timeout_ms` | Requests per address and the time limit for each. |
 | `home_country` | Country for the border flag (default `CA`). |
 | `max_custom_hosts` | How many extra sites a visitor can add per run. |

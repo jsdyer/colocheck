@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="{{DESCRIPTION}}">
-  <title>Cloudflare Edge Latency Check · CoolCode</title>
+  <title>Cloudflare Data Centre and IPv4 vs IPv6 Latency Check · CoolCode</title>
   <link rel="canonical" href="https://coolcode.ca/colocheck/">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
@@ -20,23 +20,34 @@
 
     <section aria-labelledby="run-title">
       <h2 id="run-title">Run a check</h2>
-      <p>Your browser asks several Cloudflare addresses which data centre answered, timing each one <span id="samples">5</span> times. It takes a few seconds. Run it again on another network, such as mobile data, a VPN or another ISP, to compare.</p>
+      <p>Does your home connection reach Vancouver while your VPN reaches Seattle? Run a check, save it with a label and repeat on another connection. Or explore a simulated run without contacting any test address.</p>
+      <label>Requests per address <select id="samples"></select></label>
+      <p class="small">Each live check contacts Cloudflare and any extra sites you add. An unreadable first request stops that address early.</p>
       <details>
         <summary>Add Cloudflare-hosted sites (optional)</summary>
         <label for="custom">Sites, one per line</label>
         <textarea id="custom" rows="3" spellcheck="false" placeholder="example.ca"></textarea>
-        <p class="small">Most sites don't let other pages read their trace, so these often show "No readable answer". The built-in addresses always work where Cloudflare allows it.</p>
+        <p class="small">Most sites don't let other pages read their trace, so these often show "No readable answer".</p>
       </details>
-      <div class="actions"><button type="button" id="run">Check my connection</button></div>
+      <div class="actions"><button type="button" id="run" disabled>Check my connection</button><button id="stop" class="quiet-btn" hidden>Stop check</button></div><h3>Try a simulated run</h3><div id="examples" class="examples"></div>
       <p id="status" role="status" aria-live="polite"></p>
       <noscript><p>This tool needs JavaScript to run the checks from your browser.</p></noscript>
     </section>
 
-    <section id="result" aria-labelledby="result-title" hidden>
+    <section id="result" tabindex="-1" aria-labelledby="result-title" hidden>
       <h2 id="result-title">Result</h2>
       <p class="verdict" id="verdict"></p>
+      <p id="comparison"></p>
+      <h3>How long did each reply take?</h3>
+      <p>Bars compare median HTTPS times on one scale. Shorter means faster in this run. Open any address for the individual requests, including the first connection and any missing replies.</p>
+      <div id="timings"></div>
+      <button id="csv" class="quiet-btn">Download requests without client IP addresses (.csv)</button>
+      <h3>What answered?</h3>
+      <p>Each row names the last readable reply. The median includes all readable replies for that address. A highlighted row means at least one reply placed the client in the home country and the answering centre elsewhere.</p>
+      <label id="reveal-wrap"><input type="checkbox" id="reveal"> Show full IP addresses on this screen</label>
       <div class="table-wrap"><table id="table"></table></div>
       <p class="small" id="footnote"></p>
+      <p class="small">These checks identify the answering edge. They cannot trace intermediate hops, pinpoint an ISP handoff or show where data is stored. A DNS hostname here receives an HTTPS request. DNS lookup speed can differ.</p>
       <form id="save-form" class="save">
         <label for="save-label">Save this run on this device</label>
         <div class="row"><input id="save-label" maxlength="60" placeholder="e.g. Home fibre, Rogers 5G"><button type="submit">Save</button></div>
@@ -45,6 +56,11 @@
 
     <section id="saved" aria-labelledby="saved-title" hidden>
       <h2 id="saved-title">Saved runs</h2>
+      <div id="compare-saved" hidden><h3>What changed between two checks?</h3>
+        <div class="pair"><label>Earlier or baseline run<select id="baseline"></select></label><label>Compare with<select id="candidate"></select></label></div>
+        <p class="small">Differences compare the second median with the first for the same address. Changes can reflect connection setup, network load, browser reuse or a different answering centre.</p>
+        <div class="table-wrap"><table id="deltas"></table></div>
+      </div>
       <div class="table-wrap"><table id="saved-table"></table></div>
       <div class="actions">
         <button type="button" class="quiet-btn" id="export">Export runs (.json)</button>
@@ -53,8 +69,15 @@
       </div>
     </section>
 
+    <section><h2>Look up a data centre code</h2>
+      <p id="directory-source" class="small"></p>
+      <label>Code, city or country <input type="search" id="lookup" placeholder="YVR, Halifax or Canada"></label>
+      <div id="suggestions" class="examples"></div><p id="matches" role="status"></p><ul id="directory"></ul>
+      <button id="more" hidden>Show more locations</button>
+      <p class="small">The directory identifies codes. A listed location may be unavailable or serve other networks.</p>
+    </section>
     <p><a href="https://coolcode.ca/edge-map/">Map the data centres serving IPv4 and IPv6 and keep a history of location changes</a>.</p>
-    <aside aria-label="Privacy and sources"><strong>What leaves your browser.</strong> The check makes ordinary HTTPS requests from your browser to Cloudflare's diagnostic page (<code>/cdn-cgi/trace</code>) on the addresses listed, plus any sites you add. Cloudflare sees your IP address, as it does for any site it serves. Nothing is sent to coolcode.ca. Your full IP address is shown on screen but never saved. Saved runs keep only the network prefix (/24 or /48), and only in this browser, under <code>coolcode:colocheck:runs</code>. Data-centre names come from Cloudflare's published location list.</aside>
+    <aside aria-label="Privacy and sources"><strong>What leaves your browser.</strong> The check makes ordinary HTTPS requests from your browser to Cloudflare's diagnostic page (<code>/cdn-cgi/trace</code>) on the addresses listed, plus any sites you add. Cloudflare sees your IP address, as it does for any site it serves. Test results stay in this tab unless you save or download them. Full client addresses are hidden unless you reveal them. Saved runs keep only the network prefix (/24 or /48), and only in this browser, under <code>coolcode:colocheck:runs</code>. Labels and custom hostnames are included in saved runs. Keep sensitive information out of labels. Data-centre names come from Cloudflare’s published location list and a bundled fallback.</aside>
   </main>
   <footer>Part of <a href="https://coolcode.ca/">the CoolCode collection</a>. {{ISSUE_LINK}}</footer>
 </body>

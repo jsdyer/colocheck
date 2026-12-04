@@ -74,3 +74,21 @@ test('status-page components become locations with countries', () => {
   assert.equal(map.get('SOF').country, 'Bulgaria');
   assert.ok(config.locations_sources.length >= 2);
 });
+
+test('sample exports omit client addresses and retain early foreign responses',()=>{
+  const endpoint={id:'a',label:'=unsafe'};
+  const observations=[{trace:M.parseTrace(trace('SEA')),ms:21},{trace:M.parseTrace(trace('YVR')),ms:9}];
+  const result=M.summarizeEndpoint(endpoint,observations,LOC,'CA');
+  assert.equal(result.colo,'YVR');assert.equal(result.crossBorder,true);
+  const csv=M.sampleCSV([{...result,observations}],false);
+  assert.ok(!csv.includes('203.0.113'));assert.match(csv,/'=unsafe/);
+  assert.match(csv,/SEA/);assert.match(csv,/YVR/);
+});
+test('directory and comparisons include unknown endpoints and missing timings',()=>{
+  assert.equal(M.lookup(LOC,'montreal')[0].iata,'YUL');
+  const diff=M.compareRuns({results:[{id:'new-endpoint',medianMs:12}]},{results:[{id:'new-endpoint',medianMs:8},{id:'other'}]});
+  assert.deepEqual(diff.map(x=>x.delta),[-4,null]);
+  const demo=M.exampleResults(config.examples.find(e=>e.id==='switch'),config,LOC);
+  assert.deepEqual(demo[0].colos,['YHZ','YUL']);
+  assert.equal(demo[0].medianMs,29);
+});
