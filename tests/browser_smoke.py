@@ -62,8 +62,23 @@ def main():
                 page.get_by_role("button",name="Vancouver or Seattle?").click()
                 assert "IPv6 had the shorter median" in page.inner_text("#comparison")
                 assert page.locator("#save-form").is_hidden()
+                first = page.locator("#timings summary").first
+                first.click()
+                assert "9 ms" in first.inner_text()
+                page.click('[data-window="first"]')
+                assert "39 ms" in first.inner_text()
+                assert page.locator("#timings details[open] ol li.included").count() == 1
+                page.click('[data-window="later"]')
+                assert "9 ms" in first.inner_text()
+                assert page.locator("#timings details[open] ol li.included").count() == 4
+                assert "0–48 ms" in page.inner_text("#timing-note")
+                first.click()
                 page.get_by_role("button",name="Two centres in one run").click()
+                assert page.locator('[data-window="all"]').get_attribute("aria-pressed") == "true"
                 assert "centre changed" in page.inner_text("#timings")
+                page.click('[data-window="later"]')
+                assert "No later request" in page.locator('details[data-id="v6"]').inner_text()
+                assert "inconclusive" in page.inner_text("#footnote")
                 page.locator("#timings summary").first.click()
                 assert "YHZ" in page.locator("#timings ol").first.inner_text()
                 page.fill("#lookup","montreal")
@@ -111,6 +126,14 @@ def main():
                 page.screenshot(path=str(screenshots / "desktop.png"), full_page=True)
                 page.click("#clear")
                 assert page.locator("#saved").is_hidden()
+                page.set_input_files("#import", dl.value.path())
+                page.wait_for_selector("#saved-table tbody tr")
+                assert "Home <script>" in page.inner_text("#saved-table")
+                page.click("#clear")
+                page.select_option("#samples", "1")
+                page.click("#run")
+                page.wait_for_function("document.querySelector('#status').textContent.startsWith('Checked')")
+                assert page.locator('[data-window="later"]').is_disabled()
 
                 page.set_viewport_size({"width": 390, "height": 844})
                 assert page.evaluate("document.body.scrollWidth <= window.innerWidth + 1")

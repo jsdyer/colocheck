@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 264" fill="none">
+  <defs>
+    <linearGradient id="side" x2=".6" y2=".88">
+      <stop stop-color="#498bb3"/><stop offset="1" stop-color="#143355"/>
+    </linearGradient>
+    <linearGradient id="lid" x2="1" y2=".4">
+      <stop stop-color="#b4e1ec"/><stop offset="1" stop-color="#4b98be"/>
+    </linearGradient>
+    <linearGradient id="plate" x1=".1" y1=".1" x2=".75" y2=".72">
+      <stop stop-color="#335579"/><stop offset="1" stop-color="#172d50"/>
+    </linearGradient>
+    <pattern id="vents" patternUnits="userSpaceOnUse" width="5" height="5">
+      <circle cx="2.5" cy="2.5" r="1.2" fill="#0e2545"/>
+    </pattern>
+    <pattern id="floor" patternUnits="userSpaceOnUse" width="68" height="30">
+      <path d="M0 0L68 30M0 30L68 0" stroke="#4a729b" stroke-opacity=".4" stroke-width=".8"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".24" stop-color="white"/>
+      <stop offset=".81" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="taper"><rect width="520" height="264" fill="url(#fade)"/></mask>
+    <g id="unit">
+      <rect width="94" height="14" rx="1" fill="url(#plate)" stroke="#41668a"/>
+      <path d="M5 4v6m4-6v6m4-6v6m4-6v6m4-6v6m4-6v6m4-6v6" stroke="#07132b" stroke-width="2.5"/>
+      <rect x="37" y="4" width="34" height="6" fill="#091a30"/>
+      <path d="M40 7H53M55 7H62" stroke="#77e7ff" stroke-width="2"/>
+      <circle cx="79" cy="7" r="2.2" fill="#78f9bd"/><circle cx="87" cy="7" r="2" fill="#fcaf55"/>
+    </g>
+    <g id="rack" stroke-linejoin="round">
+      <path d="M-11 144L91 189 197 142 95 97Z" fill="#031128" opacity=".8"/>
+      <path d="M0 0L80-36 186 10 106 46Z" fill="url(#lid)" stroke="#a4ddf2"/>
+      <path d="M12 0L80-30 174 10 106 40Z" stroke="#4f92b4"/>
+      <path d="M39-4L78-21M47-1L86-18M55 2L94-15M63 5L102-12M71 8L110-9" stroke="#4582a7" stroke-width="3"/>
+      <g transform="translate(106 46) skewY(-24.23)">
+        <rect width="80" height="140" fill="url(#side)" stroke="#5aaccb"/>
+        <rect x="9" y="7" width="62" height="124" rx="1" fill="url(#vents)"/>
+        <path d="M3 0V140M77 0V140" stroke="#17395e" stroke-width="3"/>
+      </g>
+      <g transform="skewY(23.46)">
+        <rect width="106" height="140" fill="#0c1c38" stroke="#739bb9" stroke-width="2"/>
+        <path d="M3 0V139M103 0V139" stroke="#5286a9" stroke-width="3"/>
+        <rect x="6" y="6" width="94" height="22" rx="1" fill="#123354"/>
+        <path d="M11 16H48" stroke="#50ddff" stroke-width="4"/>
+        <path d="M70 16h21" stroke="#fcf2a6" stroke-width="2" stroke-dasharray="3 3"/>
+        <use href="#unit" x="6" y="32"/><use href="#unit" x="6" y="49"/>
+        <use href="#unit" x="6" y="66"/><use href="#unit" x="6" y="83"/>
+        <use href="#unit" x="6" y="100"/><use href="#unit" x="6" y="117"/>
+      </g>
+    </g>
+    <path id="wire-a" d="M119 134C114 183 120 204 171 226S252 228 291 210 333 176 333 134"/>
+    <path id="wire-b" d="M136 124C131 181 145 199 193 218S277 208 313 192 351 150 351 125"/>
+    <g id="socket" transform="skewY(23.46)">
+      <rect x="-6" y="-6" width="12" height="10" rx="1" fill="#0d1d33" stroke="#6896a8"/>
+      <rect x="-4" y="-4" width="8" height="9" rx="1" fill="currentColor"/>
+    </g>
+  </defs>
+  <g mask="url(#taper)">
+    <rect y="113" width="520" height="151" fill="url(#floor)"/>
+    <g stroke="#4ad9f5" stroke-width="1.5">
+      <path d="M20 214L105 176L139 191L301 119 M241 159L266 148V94L349 57 M419 182L486 212L524 195"/>
+      <path d="M20 69L78 94M359 39L432 7L495 34" stroke-dasharray="3 5"/>
+      <circle cx="266" cy="94" r="4" fill="#153048"/>
+      <circle cx="486" cy="212" r="4" fill="#153048"/>
+    </g>
+  </g>
+  <use href="#rack" x="70" y="56"/>
+  <use href="#rack" x="284" y="56"/>
+  <g stroke="#050f22" stroke-width="9"><use href="#wire-a"/><use href="#wire-b"/></g>
+  <use href="#wire-a" stroke="#ffab46" stroke-width="6"/>
+  <use href="#wire-b" stroke="#2bcfd4" stroke-width="6"/>
+  <use href="#wire-a" y="-1" stroke="#ffda87" stroke-width="1.8"/>
+  <use href="#wire-b" y="-1" stroke="#9dfff0" stroke-width="1.8"/>
+  <g color="#ffb44f"><use href="#socket" x="119" y="134"/><use href="#socket" x="333" y="134"/></g>
+  <g color="#6cf4e0"><use href="#socket" x="136" y="124"/><use href="#socket" x="351" y="125"/></g>
+</svg>

@@ -28,6 +28,28 @@ export function median(values) {
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 }
 
+/** Split by request position, so a missing first reply never promotes a later one.
+ * The shared maximum keeps all three timing views on the same scale.
+ */
+export function timingViews(results) {
+  function metric(attempts) {
+    const replies = attempts.filter(s => s.trace && Number.isFinite(s.ms));
+    return {
+      value: median(replies.map(s => s.ms)),
+      readable: replies.length,
+      total: attempts.length,
+      codes: [...new Set(replies.map(s => s.trace.colo))],
+    };
+  }
+  const rows = results.map(({ observations }) => ({
+    all: metric(observations),
+    first: metric(observations.slice(0, 1)),
+    later: metric(observations.slice(1)),
+  }));
+  const max = Math.max(1, ...rows.flatMap(row => Object.values(row).map(t => t.value ?? 0)));
+  return { rows, max, hasLater: rows.some(row => row.later.total > 0) };
+}
+
 const COUNTRY = { Canada: 'CA', 'United States': 'US', Mexico: 'MX', 'United Kingdom': 'GB', Ireland: 'IE', France: 'FR', Germany: 'DE', Netherlands: 'NL', Japan: 'JP', Australia: 'AU', 'New Zealand': 'NZ', Brazil: 'BR', India: 'IN', Singapore: 'SG' };
 
 /**

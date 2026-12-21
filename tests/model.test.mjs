@@ -92,3 +92,24 @@ test('directory and comparisons include unknown endpoints and missing timings',(
   assert.deepEqual(demo[0].colos,['YHZ','YUL']);
   assert.equal(demo[0].medianMs,29);
 });
+
+test('first request and later medians use one scale and preserve missing replies', () => {
+  const observations = [
+    {trace:{colo:'YHZ'},ms:47}, {trace:{colo:'YUL'},ms:6},
+    {error:'unreadable'}, {trace:{colo:'YUL'},ms:10},
+  ];
+  const {rows, max, hasLater} = M.timingViews([
+    {observations},
+    {observations:[{error:'unreadable'}]},
+    {observations:[{error:'unreadable'}, {trace:{colo:'YVR'},ms:0}]},
+  ]);
+  assert.equal(max,47);
+  assert.equal(hasLater,true);
+  assert.deepEqual(rows[0].all,{value:10,readable:3,total:4,codes:['YHZ','YUL']});
+  assert.deepEqual(rows[0].later,{value:8,readable:2,total:3,codes:['YUL']});
+  assert.equal(rows[0].first.value,47);
+  assert.equal(rows[1].later.total,0);
+  assert.equal(rows[2].first.value,null);
+  assert.equal(rows[2].later.value,0);
+  assert.equal(M.timingViews([{observations:observations.slice(0,1)}]).hasLater,false);
+});

@@ -12,24 +12,42 @@
 </head>
 <body data-tool-id="{{TOOL_ID}}">
   <a class="skip" href="#main">Skip to content</a>
-  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions ↗</a></header>
+  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions →</a></header>
   <main id="main">
-    <p class="eyebrow">Networks &amp; routing · where your traffic lands</p>
-    <h1>{{TITLE}}</h1>
-    <p class="intro">{{DESCRIPTION}}</p>
+    <div class="console">
+      <div class="intro-copy">
+        <p class="eyebrow">Cloudflare <span>·</span> Edge timing</p>
+        <h1>{{TITLE}}</h1>
+        <p class="intro">{{DESCRIPTION}}</p>
+      </div>
+      <nav aria-label="Colo Check shortcuts">
+        <a href="#run-title">Run a check</a>
+        <a href="#lookup">Look up a code</a>
+        <a href="#saved-title" id="saved-link" hidden>Saved runs</a>
+      </nav>
+    </div>
 
-    <section aria-labelledby="run-title">
-      <h2 id="run-title">Run a check</h2>
-      <p>Does your home connection reach Vancouver while your VPN reaches Seattle? Run a check, save it with a label and repeat on another connection. Or explore a simulated run without contacting any test address.</p>
-      <label>Requests per address <select id="samples"></select></label>
-      <p class="small">Each live check contacts Cloudflare and any extra sites you add. An unreadable first request stops that address early.</p>
-      <details>
-        <summary>Add Cloudflare-hosted sites (optional)</summary>
-        <label for="custom">Sites, one per line</label>
-        <textarea id="custom" rows="3" spellcheck="false" placeholder="example.ca"></textarea>
-        <p class="small">Most sites don't let other pages read their trace, so these often show "No readable answer".</p>
-      </details>
-      <div class="actions"><button type="button" id="run" disabled>Check my connection</button><button id="stop" class="quiet-btn" hidden>Stop check</button></div><h3>Try a simulated run</h3><div id="examples" class="examples"></div>
+    <section class="setup" aria-labelledby="run-title">
+      <div class="live">
+        <h2 id="run-title" tabindex="-1">Run a check</h2>
+        <p class="small">Each check contacts Cloudflare and any sites you add. An unreadable first request stops that address early.</p>
+        <div class="actions launch">
+          <label for="samples">Requests per address<select id="samples"></select></label>
+          <button type="button" id="run" disabled>Check my connection</button>
+          <button id="stop" type="button" class="quiet-btn" hidden>Stop check</button>
+        </div>
+        <details>
+          <summary>Add Cloudflare-hosted sites (optional)</summary>
+          <label for="custom">Sites, one per line</label>
+          <textarea id="custom" rows="3" spellcheck="false" placeholder="example.ca"></textarea>
+          <p class="small">Many sites block cross-site reads. This can lead to “No readable answer”.</p>
+        </details>
+      </div>
+      <div class="demo">
+        <h3>Try a simulated run</h3>
+        <p class="small">Explore sample timings without contacting test addresses.</p>
+        <div id="examples" class="examples"></div>
+      </div>
       <p id="status" role="status" aria-live="polite"></p>
       <noscript><p>This tool needs JavaScript to run the checks from your browser.</p></noscript>
     </section>
@@ -39,7 +57,13 @@
       <p class="verdict" id="verdict"></p>
       <p id="comparison"></p>
       <h3>How long did each reply take?</h3>
-      <p>Bars compare median HTTPS times on one scale. Shorter means faster in this run. Open any address for the individual requests, including the first connection and any missing replies.</p>
+      <p>Compare HTTPS timings on a fixed scale. Open an address to see every request. The summary and saved runs always use all readable replies.</p>
+      <div class="view" role="group" aria-label="Requests included in timing bars">
+        <button type="button" data-window="all" aria-pressed="true">All replies</button>
+        <button type="button" data-window="first" aria-pressed="false">First request</button>
+        <button type="button" data-window="later" aria-pressed="false">Later replies</button>
+      </div>
+      <p id="timing-note" class="small" role="status"></p>
       <div id="timings"></div>
       <button id="csv" class="quiet-btn">Download requests without client IP addresses (.csv)</button>
       <h3>What answered?</h3>
@@ -50,12 +74,13 @@
       <p class="small">These checks identify the answering edge. They cannot trace intermediate hops, pinpoint an ISP handoff or show where data is stored. A DNS hostname here receives an HTTPS request. DNS lookup speed can differ.</p>
       <form id="save-form" class="save">
         <label for="save-label">Save this run on this device</label>
+        <p class="small">Use different labels for home, work or VPN checks to compare their medians later. Avoid sensitive names.</p>
         <div class="row"><input id="save-label" maxlength="60" placeholder="e.g. Home fibre, Rogers 5G"><button type="submit">Save</button></div>
       </form>
     </section>
 
     <section id="saved" aria-labelledby="saved-title" hidden>
-      <h2 id="saved-title">Saved runs</h2>
+      <h2 id="saved-title" tabindex="-1">Saved runs</h2>
       <div id="compare-saved" hidden><h3>What changed between two checks?</h3>
         <div class="pair"><label>Earlier or baseline run<select id="baseline"></select></label><label>Compare with<select id="candidate"></select></label></div>
         <p class="small">Differences compare the second median with the first for the same address. Changes can reflect connection setup, network load, browser reuse or a different answering centre.</p>
@@ -64,11 +89,14 @@
       <div class="table-wrap"><table id="saved-table"></table></div>
       <div class="actions">
         <button type="button" class="quiet-btn" id="export">Export runs (.json)</button>
-        <label class="quiet-btn file">Import runs<input type="file" id="import" accept="application/json,.json" hidden></label>
         <button type="button" class="quiet-btn" id="clear">Delete all saved runs</button>
       </div>
     </section>
 
+    <div class="restore">
+      <label class="quiet-btn file">Import runs<input type="file" id="import" accept="application/json,.json" aria-label="Import runs"></label>
+      <span class="small" id="import-note" role="status">Restore a JSON export on this device.</span>
+    </div>
     <section><h2>Look up a data centre code</h2>
       <p id="directory-source" class="small"></p>
       <label>Code, city or country <input type="search" id="lookup" placeholder="YVR, Halifax or Canada"></label>

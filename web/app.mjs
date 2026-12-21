@@ -33,6 +33,7 @@ function controls(){
   $('#run').disabled=Boolean(running);
   $('#stop').hidden=!running;
   $('#samples').disabled=Boolean(running);
+  $('#custom').disabled=Boolean(running);
   for(const button of $('#examples').children)button.disabled=Boolean(running);
   $('#save-form').hidden=Boolean(demo||running)||!results.length;
   $('#reveal-wrap').hidden=Boolean(demo);
@@ -42,6 +43,7 @@ function controls(){
 async function run(){
   if(running)return;
   history.replaceState(null,'',location.pathname);
+  timingWindow='all';
   demo=null;measuredAt=new Date();running=new AbortController();
   const endpoints=[...config.endpoints,...M.customEndpoints($('#custom').value,config.max_custom_hosts)];
   const count=Number($('#samples').value);
@@ -62,14 +64,16 @@ async function run(){
     render();
     if(signal.aborted)break;
   }
-  $('#status').textContent=(signal.aborted?'Stopped. Partial results only. ':'Checked '+new Date().toLocaleTimeString('en-CA')+'. ')+results.length+' addresses tested.';
+  $('#status').textContent=(signal.aborted?'Stopped. Partial results only. ':'Checked '+new Date().toLocaleTimeString('en-CA')+' · ')+results.length+(results.length===1?' address tested.':' addresses tested.');
   if(signal.aborted)$('#result-title').textContent+=' · partial';
   running=null;controls();
+  if(!results.length)$('#verdict').textContent='Stopped before a reply was recorded.';
 }
 $('#stop').onclick=()=>running?.abort();
 $('#reveal').onchange=()=>render();
 
 function showExample(item,focus=true){
+  timingWindow='all';
   demo=item;measuredAt=null;$('#reveal').checked=false;
   results=M.exampleResults(item,config,locations);
   $('#result-title').textContent='Simulated run · '+item.title;
@@ -77,24 +81,47 @@ function showExample(item,focus=true){
   $('#result').hidden=false;controls();render();
   if(focus)$('#result').focus();
 }
+let timingWindow='all';
+const timingButtons=document.querySelectorAll('#result [data-window]');
+for(const button of timingButtons)button.onclick=()=>{
+  timingWindow=button.dataset.window;
+  timings();
+};
 function timings(){
-  const max=Math.max(1,...results.map(r=>r.medianMs||0));
+  const {rows,max,hasLater}=M.timingViews(results);
+  const labels={
+    all:'Median of all readable replies.',
+    first:'First request only. The browser may reuse an existing connection.',
+    later:'Median from request 2 onward. A change can reflect connection reuse, congestion or a different centre.',
+  };
+  for(const button of timingButtons){
+    button.disabled=button.dataset.window==='later'&&!hasLater;
+    button.setAttribute('aria-pressed',String(button.dataset.window===timingWindow));
+  }
+  $('#timing-note').textContent=labels[timingWindow]+
+    (results.length?' · Scale 0–'+ms(max):'')+
+    (!hasLater&&results.length?' · Later replies need a second request.':'');
   const open=new Set([...document.querySelectorAll('#timings details[open]')].map(d=>d.dataset.id));
-  $('#timings').replaceChildren(...results.map(r=>{
+  $('#timings').replaceChildren(...results.map((r,i)=>{
     const details=h('details',{'data-id':r.id,open:open.has(r.id)});
-    const count=r.samples||0;
+    const metric=rows[i][timingWindow];
     const bar=h('span',{class:'bar-fill'});
-    bar.style.width=((r.medianMs||0)/max*100)+'%';
-    const codes=r.colos?.join(' / ')||'No readable reply';
-    details.append(h('summary',{},r.label+' · '+codes+' · '+ms(r.medianMs),
+    bar.style.width=((metric.value??0)/max*100)+'%';
+    const codes=metric.codes.join(' / ')||(metric.total?'No readable reply':'No later request');
+    const count=metric.total?' · '+metric.readable+' of '+metric.total+' readable':'';
+    const range=timingWindow==='all'&&r.samples
+      ?' · range '+ms(r.minMs)+' to '+ms(Math.max(...r.observations.filter(s=>s.trace).map(s=>s.ms))):'';
+    details.append(h('summary',{},
+      h('span',{class:'bar-title'},h('strong',{},r.label),h('b',{},ms(metric.value))),
       h('span',{class:'bar-track','aria-hidden':'true'},bar),
-      h('span',{class:'muted'},count+' of '+r.observations.length+' attempts readable'+
-        (count?' · range '+ms(r.minMs)+' to '+ms(Math.max(...r.observations.filter(s=>s.trace).map(s=>s.ms))):'')+
-        (r.colos?.length>1?' · centre changed during this run':''))));
-    const list=h('ol');
-    for(const s of r.observations){
+      h('span',{class:'muted'},codes+count+range+
+        (metric.codes.length>1?' · centre changed during this run':''))));
+    const list=h('ol',{'aria-label':'All requests for '+r.label});
+    for(const [index,s] of r.observations.entries()){
       const t=s.trace,place=locations.get(t?.colo);
-      list.append(h('li',{},t?[ms(s.ms),t.colo,place?.city,t.family&&'IPv'+t.family,t.http,t.tls,t.loc&&'client country '+t.loc].filter(Boolean).join(' · '):s.error));
+      const included=timingWindow==='all'||(timingWindow==='first'?index===0:index>0);
+      list.append(h('li',{class:included?'included':null},
+        t?[ms(s.ms),t.colo,place?.city,t.family&&'IPv'+t.family,t.http,t.tls,t.loc&&'client country '+t.loc].filter(Boolean).join(' · '):s.error));
     }
     details.append(list);return details;
   }));
@@ -156,6 +183,7 @@ function saveRuns(runs) { try { localStorage.setItem(STORE, JSON.stringify(runs)
 function renderSaved() {
   const runs = loadRuns();
   $('#saved').hidden = !runs.length;
+  $('#saved-link').hidden = !runs.length;
   $('#compare-saved').hidden=runs.length<2;
   if(runs.length>=2){
     for(const [id,initial] of [['#baseline',1],['#candidate',0]]){
@@ -206,8 +234,9 @@ $('#export').addEventListener('click', () => {
 $('#import').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  try { const incoming=JSON.parse(await file.text());if(!Array.isArray(incoming)||!incoming.every(M.validRun))throw Error('Invalid export');if(!saveRuns(M.mergeRuns(loadRuns(),incoming,config.max_saved_runs)))return;renderSaved(); $('#status').textContent = 'Runs imported.'; }
+  try { const incoming=JSON.parse(await file.text());if(!Array.isArray(incoming)||!incoming.every(M.validRun))throw Error('Invalid export');if(!saveRuns(M.mergeRuns(loadRuns(),incoming,config.max_saved_runs))){$('#import-note').textContent=$('#status').textContent;return;}renderSaved(); $('#status').textContent = 'Runs imported.'; }
   catch { $('#status').textContent = 'That file isn’t a Colo Check export.'; }
+  $('#import-note').textContent=$('#status').textContent;
   e.target.value = '';
 });
 $('#clear').addEventListener('click', () => { try { localStorage.removeItem(STORE); } catch { /* ignore */ } renderSaved(); });

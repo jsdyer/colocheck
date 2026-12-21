@@ -29,6 +29,14 @@ Timing bars use one scale and the median of all readable attempts for each addre
 
 CSV includes individual timings, codes, protocol and errors without the client address. Saved JSON summaries retain network prefixes, user labels and endpoint names. Avoid sensitive labels. Older saved runs remain comparable. The directory uses deployment-time locations with a bundled fallback and does not indicate live availability.
 
+## Compare the first request with later replies
+
+In the Vancouver or Seattle example, open the browser’s timing row. Switch to **First request** (39 ms), then **Later replies** (9 ms median). The bars keep the same scale, and the open list marks the attempts in the selected view. Later replies start at attempt two. Missing replies contribute no time. Choose at least two requests per address to use this comparison on a live run.
+
+The browser may already have a connection open, so the first timing cannot isolate connection setup. Network load and a change of centre can also affect the comparison. The verdict, IPv4 and IPv6 comparison, table and saved medians still include every readable attempt. CSV keeps all attempts.
+
+Use **Import runs** below the controls to restore a JSON export, even on a device without any saved checks.
+
 ## Expand or customize
 
 Settings live in **`web/config.json`**:
